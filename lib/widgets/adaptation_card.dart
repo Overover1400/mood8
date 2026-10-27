@@ -169,18 +169,33 @@ class _AdaptationCardState extends State<AdaptationCard> {
       _error = null;
     });
     HapticService().light();
-    final next = await AdaptationService().answer(p.id,
+    final res = await AdaptationService().answer(p.id,
         reason: reason,
         window: window,
         reduce: reduce,
         note: reason == 'other' ? _noteCtrl.text.trim() : null);
     if (!mounted) return;
+    // The card died under us — decided on another device, or swept by the
+    // nightly job while this screen sat open. Saying "try again" would be
+    // a lie: this id can never be answered. Drop it and fetch today's.
+    if (res.gone) {
+      setState(() {
+        _busy = false;
+        _error = null;
+        _proposal = null;
+        _reason = null;
+        _stage = _Stage.proposal;
+      });
+      widget.onResolved?.call();
+      await _load();
+      return;
+    }
     setState(() {
       _busy = false;
-      if (next == null) {
-        _error = 'Couldn\'t save that — try again.';
+      if (res.proposal == null) {
+        _error = 'Couldn\'t save that — check your connection.';
       } else {
-        _proposal = next;
+        _proposal = res.proposal;
         _stage = _Stage.proposal;
       }
     });

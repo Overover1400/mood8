@@ -276,6 +276,21 @@ bool clearAdaptationPause(Habit h) {
   return true;
 }
 
+/// What came back from answering a card.
+///
+/// [gone] separates "this card is dead, stop asking" from "that didn't
+/// get through, try again" — collapsing both into null is what left a
+/// user tapping a button that could never succeed.
+class AdaptationOutcome {
+  const AdaptationOutcome({this.proposal, this.gone = false});
+
+  final AdaptationProposal? proposal;
+  final bool gone;
+}
+
+/// Status codes meaning the card itself is finished, not the connection.
+const _goneCodes = {400, 404, 409, 410};
+
 class AdaptationService {
   AdaptationService._();
   static final AdaptationService _instance = AdaptationService._();
@@ -285,7 +300,11 @@ class AdaptationService {
   static const Duration _timeout = Duration(seconds: 15);
   static const String _kPendingRestartsKey = 'mood8.adapt.pendingRestarts';
 
-  final http.Client _client = http.Client();
+  http.Client _client = http.Client();
+
+  /// Swap the transport in tests. Production never calls this.
+  @visibleForTesting
+  set client(http.Client c) => _client = c;
 
   Map<String, String> get _headers {
     final t = AuthService().token;
@@ -324,14 +343,14 @@ class AdaptationService {
   /// too_hard; [window] (morning · afternoon · night) goes with the
   /// first two, [reduce] (duration · amount) with too_hard. Returns the
   /// concrete proposal the server built from the answer, or null.
-  Future<AdaptationProposal?> answer(
+  Future<AdaptationOutcome> answer(
     int id, {
     required String reason,
     String? window,
     String? reduce,
     String? note,
   }) async {
-    if (!_signedIn) return null;
+    if (!_signedIn) return const AdaptationOutcome();
     try {
       final res = await _client
           .post(Uri.parse('$_baseUrl/adapt/$id/answer'),
@@ -343,14 +362,28 @@ class AdaptationService {
                 if (note != null && note.isNotEmpty) 'note': note,
               }))
           .timeout(_timeout);
-      if (res.statusCode < 200 || res.statusCode >= 300) return null;
+      // A dead card and a dropped connection are not the same thing. The
+      // server only answers a card that is still `proposed`, so these
+      // codes mean this id will never be answerable - decided already,
+      // superseded by the nightly job, or answered on another device.
+      // 401/403 are deliberately NOT here: those are auth problems worth
+      // showing, not a reason to silently discard the card.
+      if (_goneCodes.contains(res.statusCode)) {
+        debugPrint('[adapt] answer $id rejected ${res.statusCode} — '
+            'card is no longer answerable');
+        return const AdaptationOutcome(gone: true);
+      }
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        return const AdaptationOutcome();
+      }
       final body = jsonDecode(res.body) as Map<String, dynamic>;
       final p = body['proposal'];
-      if (p == null) return null;
-      return AdaptationProposal.fromJson(p as Map<String, dynamic>);
+      if (p == null) return const AdaptationOutcome();
+      return AdaptationOutcome(
+          proposal: AdaptationProposal.fromJson(p as Map<String, dynamic>));
     } catch (e) {
       debugPrint('[adapt] answer failed: $e');
-      return null;
+      return const AdaptationOutcome();
     }
   }
 
