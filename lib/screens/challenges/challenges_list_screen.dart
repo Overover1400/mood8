@@ -42,6 +42,10 @@ class _ChallengesListScreenState extends State<ChallengesListScreen> {
   String? _category; // null = All
   List<ChallengeSummary>? _challenges;
   String? _error;
+
+  /// True when [_error] is a dead session rather than a failed load, so
+  /// the error state offers sign-in instead of a futile Retry.
+  bool _sessionExpired = false;
   bool _loading = false;
 
   /// Debounced search field. Empty = no search filter. The controller
@@ -130,6 +134,7 @@ class _ChallengesListScreenState extends State<ChallengesListScreen> {
       setState(() {
         _loading = false;
         _error = e is ChallengeError ? e.message : 'Could not load challenges.';
+        _sessionExpired = e is ChallengeError && e.sessionExpired;
       });
     }
   }
@@ -275,6 +280,7 @@ class _ChallengesListScreenState extends State<ChallengesListScreen> {
         message: _error!,
         onRetry: _load,
         embedded: widget.embedded,
+        sessionExpired: _sessionExpired,
       );
     }
     final list = _challenges ?? const <ChallengeSummary>[];
@@ -829,10 +835,15 @@ class _ErrorState extends StatelessWidget {
     required this.message,
     required this.onRetry,
     this.embedded = false,
+    this.sessionExpired = false,
   });
   final String message;
   final VoidCallback onRetry;
   final bool embedded;
+
+  /// When the session is what failed, Retry is useless — the same request
+  /// fails the same way forever. Offer the only thing that helps.
+  final bool sessionExpired;
 
   @override
   Widget build(BuildContext context) {
@@ -857,9 +868,12 @@ class _ErrorState extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             TextButton(
-              onPressed: onRetry,
+              onPressed: sessionExpired
+                  ? () => Navigator.of(context, rootNavigator: true)
+                      .pushNamedAndRemoveUntil('/', (_) => false)
+                  : onRetry,
               child: Text(
-                'Retry',
+                sessionExpired ? 'Sign in' : 'Retry',
                 style: TextStyle(
                   color: AppColors.pinkLight,
                   fontWeight: FontWeight.w800,

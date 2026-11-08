@@ -19,7 +19,11 @@ class ChallengeService {
   static const String _baseUrl = 'https://mood8.app/api';
   static const Duration _timeout = Duration(seconds: 20);
 
-  final http.Client _client = http.Client();
+  http.Client _client = http.Client();
+
+  /// Swap the transport in tests. Production never calls this.
+  @visibleForTesting
+  set client(http.Client c) => _client = c;
 
   Map<String, String> get _headers {
     final token = AuthService().token;
@@ -534,6 +538,20 @@ class ChallengeService {
     }
     debugPrint(
         '[Challenges] HTTP ${res.statusCode}: $message');
+    // A 401 is the session dying, not a challenge problem. The backend
+    // says "Invalid or expired token" or "Missing authorization header";
+    // neither means anything to a user, and Retry can never fix either.
+    // Sign out locally so the dead token stops being sent, and let the UI
+    // offer the only action that helps.
+    //
+    // ApiClient has done this since it was written — ChallengeService just
+    // never went through it. Tokens last JWT_EXPIRY_DAYS=30 with no
+    // refresh, so this is the path most returning users land on.
+    if (res.statusCode == 401) {
+      unawaited(AuthService().logout());
+      throw ChallengeError(401, 'Your session has expired. Please sign in '
+          'again.', sessionExpired: true);
+    }
     throw ChallengeError(res.statusCode, message);
   }
 }
@@ -554,9 +572,14 @@ class CommentCreateResult {
 /// Thrown by [ChallengeService] when the backend returns a non-2xx.
 /// UI surfaces [message] directly to the user.
 class ChallengeError implements Exception {
-  ChallengeError(this.statusCode, this.message);
+  ChallengeError(this.statusCode, this.message,
+      {this.sessionExpired = false});
   final int statusCode;
   final String message;
+
+  /// The session is gone, not the data. The UI must offer sign-in rather
+  /// than a Retry that would repeat a request guaranteed to fail.
+  final bool sessionExpired;
   @override
   String toString() => 'ChallengeError($statusCode): $message';
 }
