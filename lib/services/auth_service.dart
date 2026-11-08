@@ -38,14 +38,40 @@ class AuthService {
   static const String _baseUrl = 'https://mood8.app/api';
   static const String _tokenKey = 'mood8.authToken';
   static const String _userKey = 'mood8.authUser';
+
+  /// Long-lived, revocable handle that buys a fresh access token without
+  /// making the user sign in. Access tokens expire after 30 days; before
+  /// this existed that simply logged everyone out, and on 2026-11-08 that
+  /// was 91% of real accounts.
+  static const String _refreshKey = 'mood8.refreshToken';
+
+  /// Refresh when the access token has less than this left, so an active
+  /// user never reaches the cliff and a returning one is rescued at launch.
+  static const Duration _refreshWindow = Duration(days: 7);
   static const Duration _timeout = Duration(seconds: 30);
 
-  final http.Client _client = http.Client();
+  http.Client _client = http.Client();
+
+  /// Swap the transport in tests. Production never calls this.
+  @visibleForTesting
+  set client(http.Client c) => _client = c;
+
+  /// Forget the singleton's session so a test can boot a fresh one from
+  /// mock prefs. Without this, _initialized short-circuits initialize()
+  /// and every test after the first silently does nothing.
+  @visibleForTesting
+  void resetForTest() {
+    _initialized = false;
+    _token = null;
+    _refreshToken = null;
+    currentUserNotifier.value = null;
+  }
 
   final ValueNotifier<AuthUser?> currentUserNotifier =
       ValueNotifier<AuthUser?>(null);
 
   String? _token;
+  String? _refreshToken;
   bool _initialized = false;
 
   bool get isAuthenticated =>
@@ -60,6 +86,7 @@ class AuthService {
     try {
       final prefs = await SharedPreferences.getInstance();
       _token = prefs.getString(_tokenKey);
+      _refreshToken = prefs.getString(_refreshKey);
       final userRaw = prefs.getString(_userKey);
       debugPrint(
           '[AuthService] initialize · token=${_token == null ? 'null' : 'present'} · userRaw=${userRaw == null ? 'null' : '${userRaw.length}b'}');
@@ -72,6 +99,22 @@ class AuthService {
               '[AuthService] initialize → restored ${currentUserNotifier.value?.email}');
         } catch (e) {
           debugPrint('[AuthService] cached user parse failed: $e');
+        }
+      }
+
+      // Renew before anything reads the token. This is the whole point:
+      // a user returning after a month arrives with a dead access token,
+      // and without this every screen fails until they work out they must
+      // sign out and back in — which nothing tells them to do.
+      final tok = _token;
+      if (tok != null && _refreshToken != null) {
+        final exp = _accessTokenExpiry(tok);
+        final stale = exp == null ||
+            exp.isBefore(DateTime.now().toUtc().add(_refreshWindow));
+        if (stale) {
+          debugPrint('[AuthService] access token stale (exp=$exp) — '
+              'refreshing');
+          await _refreshSession();
         }
       }
     } catch (e) {
@@ -133,6 +176,7 @@ class AuthService {
       final user = AuthUser.fromJson(_extractUser(json));
       _token = token;
       await _saveToken(token);
+      await _saveRefreshToken(json['refresh_token'] as String?);
       await _saveUser(user);
       currentUserNotifier.value = user;
       debugPrint(
@@ -294,12 +338,29 @@ class AuthService {
 
   Future<void> logout() async {
     debugPrint('[AuthService] logout');
+    // Retire the handle server-side first. Without this, signing out
+    // leaves a credential that stays valid for a year.
+    final rt = _refreshToken;
+    if (rt != null && rt.isNotEmpty) {
+      try {
+        await _client
+            .post(Uri.parse('$_baseUrl/auth/logout'),
+                headers: const {'Content-Type': 'application/json'},
+                body: jsonEncode({'refresh_token': rt}))
+            .timeout(const Duration(seconds: 5));
+      } catch (e) {
+        // Offline sign-out still clears locally; the token expires anyway.
+        debugPrint('[AuthService] remote logout failed: $e');
+      }
+    }
     _token = null;
+    _refreshToken = null;
     currentUserNotifier.value = null;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_tokenKey);
       await prefs.remove(_userKey);
+      await prefs.remove(_refreshKey);
     } catch (e) {
       debugPrint('[AuthService] logout storage clear failed: $e');
     }
@@ -427,6 +488,7 @@ class AuthService {
     // Persist to SharedPreferences BEFORE flipping the notifier so anything
     // that subscribes and immediately reads getAuthToken() sees the same value.
     await _saveToken(token);
+    await _saveRefreshToken(json['refresh_token'] as String?);
     await _saveUser(user);
 
     currentUserNotifier.value = user;
@@ -437,6 +499,80 @@ class AuthService {
       user: user,
       token: token,
     );
+  }
+
+  Future<void> _saveRefreshToken(String? value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (value == null || value.isEmpty) {
+        await prefs.remove(_refreshKey);
+      } else {
+        await prefs.setString(_refreshKey, value);
+      }
+      _refreshToken = value;
+    } catch (e) {
+      debugPrint('[AuthService] _saveRefreshToken failed: $e');
+    }
+  }
+
+  /// Seconds-since-epoch `exp` out of a JWT, without verifying it. Good
+  /// enough to decide "should I refresh?" — the server still validates.
+  DateTime? _accessTokenExpiry(String jwt) {
+    try {
+      final parts = jwt.split('.');
+      if (parts.length != 3) return null;
+      var payload = parts[1].replaceAll('-', '+').replaceAll('_', '/');
+      payload = payload.padRight((payload.length + 3) ~/ 4 * 4, '=');
+      final map = jsonDecode(utf8.decode(base64.decode(payload)))
+          as Map<String, dynamic>;
+      final exp = map['exp'];
+      if (exp is! int) return null;
+      return DateTime.fromMillisecondsSinceEpoch(exp * 1000, isUtc: true);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Spend the refresh token for a new access token. Returns true if the
+  /// session is now good. A failure here is terminal for the session: the
+  /// refresh token is single-use and rotated, so there is nothing left to
+  /// retry with, and the caller should treat the user as signed out.
+  Future<bool> _refreshSession() async {
+    final rt = _refreshToken;
+    if (rt == null || rt.isEmpty) return false;
+    try {
+      final res = await _client
+          .post(Uri.parse('$_baseUrl/auth/refresh'),
+              headers: const {'Content-Type': 'application/json'},
+              body: jsonEncode({'refresh_token': rt}))
+          .timeout(_timeout);
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        debugPrint('[AuthService] refresh rejected ${res.statusCode}');
+        await logout();
+        return false;
+      }
+      final json = _decode(res.body);
+      final token = json['token'] as String?;
+      if (token == null || token.isEmpty) return false;
+      _token = token;
+      await _saveToken(token);
+      await _saveRefreshToken(json['refresh_token'] as String?);
+      try {
+        final user = AuthUser.fromJson(_extractUser(json));
+        await _saveUser(user);
+        currentUserNotifier.value = user;
+      } catch (_) {
+        // A refreshed token with an unparseable user is still a working
+        // session; the cached user stands.
+      }
+      debugPrint('[AuthService] session refreshed');
+      return true;
+    } catch (e) {
+      // Offline. Keep the tokens — the existing access token may still be
+      // valid, and the next launch can try again.
+      debugPrint('[AuthService] refresh failed: $e');
+      return false;
+    }
   }
 
   Future<void> _saveToken(String token) async {
