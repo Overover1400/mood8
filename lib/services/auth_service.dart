@@ -534,9 +534,15 @@ class AuthService {
   }
 
   /// Spend the refresh token for a new access token. Returns true if the
-  /// session is now good. A failure here is terminal for the session: the
-  /// refresh token is single-use and rotated, so there is nothing left to
-  /// retry with, and the caller should treat the user as signed out.
+  /// session is now good.
+  ///
+  /// Only a 401 is terminal. That is the server actively refusing the
+  /// token, and since refresh tokens are single-use and rotated there is
+  /// nothing left to retry with. Anything else — 5xx, a gateway error, a
+  /// dropped connection — means the server did not answer, not that the
+  /// credential is bad, so both tokens are kept and the next launch tries
+  /// again. Signing someone out over a transient blip would recreate the
+  /// very wall this feature exists to remove.
   Future<bool> _refreshSession() async {
     final rt = _refreshToken;
     if (rt == null || rt.isEmpty) return false;
@@ -546,9 +552,17 @@ class AuthService {
               headers: const {'Content-Type': 'application/json'},
               body: jsonEncode({'refresh_token': rt}))
           .timeout(_timeout);
-      if (res.statusCode < 200 || res.statusCode >= 300) {
-        debugPrint('[AuthService] refresh rejected ${res.statusCode}');
+      if (res.statusCode == 401) {
+        // The server refused the token itself. Nothing to retry with.
+        debugPrint('[AuthService] refresh refused (401) — signing out');
         await logout();
+        return false;
+      }
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        // Server trouble, not a bad credential. Keep both tokens; the
+        // access token may still be valid and the next launch retries.
+        debugPrint('[AuthService] refresh unavailable (${res.statusCode}) — '
+            'keeping tokens');
         return false;
       }
       final json = _decode(res.body);

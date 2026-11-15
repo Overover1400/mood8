@@ -107,6 +107,26 @@ void main() {
     });
   });
 
+  test('a 5xx during refresh does NOT sign the user out', () async {
+    // Found by the daily agent. Every non-2xx used to mean logout, so a
+    // transient backend failure permanently signed a user out — the exact
+    // wall refresh tokens exist to remove. The health monitor has logged
+    // real 502s and timeout windows, so this was reachable, not theoretical.
+    SharedPreferences.setMockInitialValues({
+      'mood8.authToken': jwtExpiring(const Duration(days: -5)),
+      'mood8.refreshToken': 'still-good',
+      'mood8.authUser': jsonEncode(
+          {'id': 1, 'email': 'a@b.c', 'name': 'A', 'is_premium': false}),
+    });
+    final svc = AuthService();
+    svc.client = MockClient((_) async => http.Response('{}', 503));
+    svc.resetForTest();
+    await svc.initialize();
+    expect(svc.token, isNotNull,
+        reason: 'a server that failed to answer is not a refused credential; '
+            'dropping the session here recreates the 30-day wall');
+  });
+
   test('a rejected refresh signs the user out', () async {
     await didRefresh(
         accessToken: jwtExpiring(const Duration(days: -5)),
