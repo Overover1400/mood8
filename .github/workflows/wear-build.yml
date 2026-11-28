@@ -28,6 +28,13 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          # Pinned deliberately. Flutter 3.50 raised its minimum
+          # Gradle to 9.3.1; this project's wrapper is on 8.14, so
+          # tracking `stable` unpinned broke release builds on
+          # 2026-11-28 with no change of our own. 3.47.9 is the
+          # newest stable below that bump. Raise this only together
+          # with the Gradle wrapper.
+          flutter-version: '3.47.9'
           cache: true
 
       - name: Display versions
