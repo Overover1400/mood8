@@ -45,6 +45,8 @@ import 'challenges/challenges_list_screen.dart';
 import 'challenges/my_challenges_screen.dart';
 import 'profile/edit_profile_screen.dart';
 import 'profile/goals_screen.dart';
+import 'classes/classes_screen.dart';
+import '../services/coach_consent.dart';
 import 'profile/invite_friends_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'reminder_settings_screen.dart';
@@ -88,9 +90,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final HapticService _haptic = HapticService();
   final EffectsService _effects = EffectsService();
 
+  bool _euAvailable = false;
+
   @override
   void initState() {
     super.initState();
+    // ignore: discarded_futures
+    euCoachAvailable().then((v) {
+      if (mounted && v) setState(() => _euAvailable = v);
+    });
     _prefs.addListener(_onPrefs);
     _sfx.addListener(_onPrefs);
     _haptic.addListener(_onPrefs);
@@ -413,6 +421,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) => const InviteFriendsScreen(),
+                            ),
+                          ),
+                        ),
+                        SettingsTile(
+                          icon: Icons.school_rounded,
+                          title: 'Classes',
+                          subtitle: 'Join a class or set practice for one',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const ClassesScreen(),
                             ),
                           ),
                         ),
@@ -740,6 +758,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     SettingsSection(
                       title: 'AI Coach',
                       children: [
+                        SettingsToggle(
+                          icon: Icons.forum_outlined,
+                          title: 'Use the AI coach',
+                          subtitle: 'Optional. Off means nothing is sent to it',
+                          value: coachEnabled(),
+                          onChanged: (v) => _prefs.setCoachEnabled(v),
+                        ),
+                        if (_euAvailable || _prefs.coachEuRegion)
+                          SettingsToggle(
+                            icon: Icons.public_rounded,
+                            title: 'EU-hosted coach',
+                            subtitle: 'Answers come from a model hosted in the EU',
+                            value: _prefs.coachEuRegion,
+                            onChanged: (v) => _prefs.setCoachEuRegion(v),
+                          ),
                         SettingsDropdown<CoachPersonality>(
                           icon: Icons.auto_awesome_rounded,
                           title: 'Coach personality',

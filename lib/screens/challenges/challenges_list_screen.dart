@@ -14,6 +14,7 @@ import '../../widgets/responsive_container.dart';
 import 'badge_legend_screen.dart';
 import 'ranking_screen.dart';
 import 'challenge_detail_screen.dart';
+import '../classes/classes_screen.dart';
 import 'create_challenge_screen.dart';
 import 'friends_screen.dart';
 import 'my_challenges_screen.dart';
@@ -394,7 +395,11 @@ class _Header extends StatelessWidget {
                 color: BrandColors.inkSoft(context)),
             color: BrandColors.bgCard(context),
             onSelected: (v) {
-              if (v == 'ranking') {
+              if (v == 'classes') {
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const ClassesScreen(),
+                ));
+              } else if (v == 'ranking') {
                 Navigator.of(context).push(MaterialPageRoute<void>(
                   builder: (_) => const RankingScreen(),
                 ));
@@ -405,6 +410,18 @@ class _Header extends StatelessWidget {
               }
             },
             itemBuilder: (ctx) => [
+              PopupMenuItem(
+                value: 'classes',
+                child: Row(
+                  children: [
+                    Icon(Icons.school_rounded,
+                        color: AppColors.pinkLight, size: 18),
+                    const SizedBox(width: 8),
+                    Text('Classes',
+                        style: TextStyle(color: BrandColors.ink(context))),
+                  ],
+                ),
+              ),
               PopupMenuItem(
                 value: 'ranking',
                 child: Row(

@@ -18,6 +18,7 @@ import 'screens/onboarding/onboarding_flow.dart';
 import 'screens/challenges/prestige_unlock_screen.dart';
 import 'screens/paywall_screen.dart';
 import 'services/auth_service.dart';
+import 'services/class_service.dart';
 import 'services/database_service.dart';
 import 'services/deep_link_service.dart';
 import 'services/effects_service.dart';
@@ -151,6 +152,9 @@ Future<void> _boot() async {
   // background isolate that must not touch Hive, so they queue in
   // SharedPreferences and land here, stamped with the time of the tap.
   await CheckinActionQueue().drain();
+  // Class work logged offline goes out now; no-op when signed out.
+  // ignore: discarded_futures
+  ClassService().flushQueue();
   // Fire-and-forget so a slow audio load doesn't block first paint.
   // Both services degrade silently when assets or capabilities are missing.
   HapticService().initialize();

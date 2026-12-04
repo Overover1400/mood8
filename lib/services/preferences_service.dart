@@ -32,6 +32,8 @@ class PreferencesService extends ChangeNotifier {
   static const _kReflectionHour = 'mood8.reflectionHour';
   static const _kReflectionMinute = 'mood8.reflectionMinute';
   static const _kAiInsightsEnabled = 'mood8.aiInsightsEnabled';
+  static const _kCoachEnabled = 'mood8.coachEnabled';
+  static const _kCoachEuRegion = 'mood8.coachEuRegion';
   static const _kCheckinHour = 'mood8.checkinHour';
   static const _kCheckinMinute = 'mood8.checkinMinute';
   static const _kShowMorningIntention = 'show_morning_intention';
@@ -228,6 +230,23 @@ class PreferencesService extends ChangeNotifier {
   // ─── AI insights toggle ───────────────────────────────────────────────
 
   bool get aiInsightsEnabled => _prefs?.getBool(_kAiInsightsEnabled) ?? true;
+
+  /// Null until the learner chose. See `coachEnabled()`.
+  bool? get coachEnabledStored => _prefs?.getBool(_kCoachEnabled);
+
+  Future<void> setCoachEnabled(bool value) async {
+    final p = await _get();
+    await p.setBool(_kCoachEnabled, value);
+    notifyListeners();
+  }
+
+  bool get coachEuRegion => _prefs?.getBool(_kCoachEuRegion) ?? false;
+
+  Future<void> setCoachEuRegion(bool value) async {
+    final p = await _get();
+    await p.setBool(_kCoachEuRegion, value);
+    notifyListeners();
+  }
 
   Future<void> setAiInsightsEnabled(bool value) async {
     final p = await _get();

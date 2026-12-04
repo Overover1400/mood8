@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../main.dart' show rootNavigatorKey, rootScaffoldMessengerKey;
 import '../screens/auth/register_screen.dart';
 import '../screens/challenges/challenge_detail_screen.dart';
+import '../screens/classes/classes_screen.dart';
 import 'auth_service.dart';
 import 'referral_service.dart';
 
@@ -18,6 +19,7 @@ class PendingInvite {
   const PendingInvite({
     this.ref,
     this.challengeToken,
+    this.classCode,
     this.source,
     this.campaign,
     this.medium,
@@ -26,16 +28,19 @@ class PendingInvite {
 
   final String? ref;
   final String? challengeToken;
+  final String? classCode;
   final String? source;
   final String? campaign;
   final String? medium;
   final DateTime capturedAt;
 
-  bool get isEmpty => ref == null && challengeToken == null;
+  bool get isEmpty =>
+      ref == null && challengeToken == null && classCode == null;
 
   Map<String, dynamic> toJson() => {
         'ref': ref,
         'challenge': challengeToken,
+        'class': classCode,
         'source': source,
         'campaign': campaign,
         'medium': medium,
@@ -45,6 +50,7 @@ class PendingInvite {
   factory PendingInvite.fromJson(Map<String, dynamic> j) => PendingInvite(
         ref: j['ref'] as String?,
         challengeToken: j['challenge'] as String?,
+        classCode: j['class'] as String?,
         source: j['source'] as String?,
         campaign: j['campaign'] as String?,
         medium: j['medium'] as String?,
@@ -115,6 +121,7 @@ class PendingInviteService {
   Future<void> capture({
     String? ref,
     String? challengeToken,
+    String? classCode,
     String? source,
     String? campaign,
     String? medium,
@@ -123,6 +130,7 @@ class PendingInviteService {
     final next = PendingInvite(
       ref: cur?.ref ?? _clean(ref),
       challengeToken: _clean(challengeToken) ?? cur?.challengeToken,
+      classCode: _clean(classCode) ?? cur?.classCode,
       source: cur?.ref != null ? cur?.source : (_clean(source) ?? cur?.source),
       campaign: cur?.ref != null ? cur?.campaign : _clean(campaign),
       medium: cur?.ref != null ? cur?.medium : _clean(medium),
@@ -137,6 +145,7 @@ class PendingInviteService {
     final segs = uri.pathSegments;
     String? ref = q['ref'];
     String? challenge;
+    String? classCode;
     var source = 'invite_link';
 
     if (uri.scheme == 'mood8') {
@@ -144,6 +153,8 @@ class PendingInviteService {
         // ref only
       } else if (uri.host == 'challenge') {
         challenge = q['token'];
+      } else if (uri.host == 'class') {
+        classCode = q['code'];
       } else {
         return false;
       }
@@ -154,16 +165,23 @@ class PendingInviteService {
         challenge = segs[1];
       } else if (q['c'] != null) {
         challenge = q['c']; // web app: /app/?c=TOKEN&ref=CODE
+      } else if (q['class'] != null) {
+        classCode = q['class']; // /app/?class=CODE
       } else if (ref == null) {
         return false;
       }
     } else {
       return false;
     }
-    if (_clean(ref) == null && _clean(challenge) == null) return false;
+    if (_clean(ref) == null &&
+        _clean(challenge) == null &&
+        _clean(classCode) == null) {
+      return false;
+    }
     await capture(
       ref: ref,
       challengeToken: challenge,
+      classCode: classCode,
       source: source,
       campaign: q['utm_campaign'],
       medium: q['utm_medium'] ?? 'link',
@@ -188,6 +206,7 @@ class PendingInviteService {
       await _save(PendingInvite(
         ref: _clean(q['ref']) ?? (await _load())?.ref,
         challengeToken: (await _load())?.challengeToken,
+        classCode: (await _load())?.classCode,
         source: 'play_referrer',
         campaign: _clean(q['utm_campaign']),
         medium: _clean(q['utm_medium']),
@@ -264,6 +283,7 @@ class PendingInviteService {
         if (r.ok || r.definitive) {
           p = PendingInvite(
             challengeToken: p.challengeToken,
+            classCode: p.classCode,
             capturedAt: p.capturedAt,
           );
           await _save(p);
@@ -276,7 +296,36 @@ class PendingInviteService {
         }
       }
 
-      // 2) Challenge link — needs a real account.
+      // 2) Class link — needs a real account. The classes screen asks for
+      //    consent before joining; nothing is joined from here.
+      final code = p.classCode;
+      final navigator = rootNavigatorKey.currentState;
+      if (code != null && !isGuest && navigator != null) {
+        p = PendingInvite(
+          ref: p.ref,
+          challengeToken: p.challengeToken,
+          source: p.source,
+          campaign: p.campaign,
+          medium: p.medium,
+          capturedAt: p.capturedAt,
+        );
+        await _save(p);
+        // ignore: discarded_futures
+        navigator.push(MaterialPageRoute<void>(
+            builder: (_) => ClassesScreen(joinCode: code)));
+      } else if (code != null && isGuest) {
+        _snack(
+          'Create a free account to join this class.',
+          action: SnackBarAction(
+            label: 'Sign up',
+            onPressed: () => rootNavigatorKey.currentState?.push(
+              MaterialPageRoute<void>(builder: (_) => const RegisterScreen()),
+            ),
+          ),
+        );
+      }
+
+      // 3) Challenge link — needs a real account.
       if (p.challengeToken != null) {
         if (isGuest) {
           _snack(

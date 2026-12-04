@@ -285,7 +285,8 @@ class ExportService {
 
   String _habitLogsCsv() {
     final buf =
-        StringBuffer('id,habitId,date,value,targetValue,timestamp\n');
+        StringBuffer('id,habitId,date,value,targetValue,timestamp,habit\n');
+    final titles = {for (final h in _db.habitBox.values) h.id: h.title};
     for (final l in _db.habitLogBox.values) {
       buf.writeln([
         l.id,
@@ -294,6 +295,7 @@ class ExportService {
         l.value,
         l.targetValue,
         l.timestamp.toIso8601String(),
+        _csvCell(titles[l.habitId] ?? ''),
       ].join(','));
     }
     return buf.toString();

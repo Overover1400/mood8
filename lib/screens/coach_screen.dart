@@ -14,6 +14,8 @@ import '../models/sfx_type.dart';
 import '../services/ai_service.dart';
 import '../services/badge_service.dart';
 import '../services/chat_repository.dart';
+import '../services/coach_consent.dart';
+import '../services/preferences_service.dart';
 import '../services/habit_repository.dart';
 import '../services/haptic_service.dart';
 import '../services/reflection_repository.dart';
@@ -58,7 +60,18 @@ class _CoachScreenState extends State<CoachScreen> {
   String? _generationError;
 
   @override
+  void initState() {
+    super.initState();
+    PreferencesService.instance.addListener(_onPrefs);
+  }
+
+  void _onPrefs() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    PreferencesService.instance.removeListener(_onPrefs);
     _ai.close();
     super.dispose();
   }
@@ -97,6 +110,7 @@ class _CoachScreenState extends State<CoachScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!coachEnabled()) return const CoachOptIn();
     return Scaffold(
       backgroundColor: BrandColors.bgDeep(context),
       body: Stack(
@@ -1614,4 +1628,48 @@ class _SuggestionLimitNotice extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Shown until the learner switches the coach on.
+class CoachOptIn extends StatelessWidget {
+  const CoachOptIn({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: BrandColors.bgDeep(context),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('The AI coach is optional',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineSmall),
+                    const SizedBox(height: 12),
+                    Text(
+                      'When it is on, your messages and the daily summary you '
+                      'ask about are sent to an AI model. Teachers never see '
+                      'your coach chats. Habits, classes and replanning work '
+                      'without it.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: BrandColors.inkSoft(context), height: 1.5),
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: () =>
+                          PreferencesService.instance.setCoachEnabled(true),
+                      child: const Text('Turn on the coach'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }

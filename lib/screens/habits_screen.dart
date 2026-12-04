@@ -28,6 +28,7 @@ import '../widgets/habit_completion_calendar.dart';
 import '../widgets/responsive_container.dart';
 import '../widgets/suggested_habits_sheet.dart';
 import '../widgets/tutorial_overlay.dart';
+import 'replan_screen.dart';
 import '../widgets/upgrade_prompt_bar.dart';
 import '../services/subscription_service.dart';
 import 'choose_habits_screen.dart';
@@ -288,6 +289,19 @@ class _HabitsScreenState extends State<HabitsScreen> {
                               completed: completedToday,
                               total: scheduled.length,
                             ),
+                            if (all.isNotEmpty)
+                              TextButton.icon(
+                                icon: const Icon(Icons.schedule_rounded,
+                                    size: 18),
+                                label:
+                                    const Text('Short on time? Replan today'),
+                                style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero),
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                      builder: (_) => const ReplanScreen()),
+                                ),
+                              ),
                             const SizedBox(height: 10),
                             // Compact week strip (moved off Home) — 7
                             // day circles for the current week tinted

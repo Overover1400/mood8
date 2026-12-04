@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/chat_message.dart';
 import 'auth_service.dart';
+import 'preferences_service.dart';
 import '../models/daily_data.dart';
 import '../models/routine_category.dart';
 
@@ -252,6 +253,9 @@ class AiService {
     final token = AuthService().token;
     if (token != null) {
       headers['authorization'] = 'Bearer $token';
+    }
+    if (PreferencesService.instance.coachEuRegion) {
+      headers['x-coach-region'] = 'eu';
     }
     http.Response res;
     try {
