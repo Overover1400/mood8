@@ -32,6 +32,7 @@ on:
     paths:
       - 'ios/**'
       - '.github/workflows/ios-build.yml'
+      - 'pubspec.yaml'
   workflow_dispatch:
     inputs:
       upload_to_testflight:
