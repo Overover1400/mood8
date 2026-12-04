@@ -10,6 +10,7 @@ import '../../services/haptic_service.dart';
 import '../../theme/app_theme.dart';
 import 'google_web_button_stub.dart'
     if (dart.library.js_interop) 'google_web_button_web.dart';
+import '../../utils/store_platform.dart';
 
 /// "Continue with Google" button.
 ///
@@ -93,6 +94,7 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
 
   @override
   Widget build(BuildContext context) {
+    if (isAppStoreBuild) return const SizedBox.shrink();
     if (kIsWeb) {
       return SizedBox(
         height: 44,

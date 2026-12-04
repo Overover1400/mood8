@@ -13,6 +13,7 @@ import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/mood_orb.dart';
 import '../widgets/responsive_container.dart';
+import '../utils/store_platform.dart';
 
 class PaywallScreen extends StatefulWidget {
   const PaywallScreen({
@@ -230,6 +231,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (isAppStoreBuild) return const _NotSoldHere();
     return Scaffold(
       backgroundColor: BrandColors.bgDeep(context),
       body: Stack(
@@ -1181,3 +1183,24 @@ class _FAQRow extends StatelessWidget {
   }
 }
 
+
+/// What an iPhone shows where other builds show plans and prices.
+class _NotSoldHere extends StatelessWidget {
+  const _NotSoldHere();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(),
+      body: const Center(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Text(
+            'This is a Premium feature. Premium can\'t be purchased in this app.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -13,6 +13,7 @@ import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/responsive_container.dart';
 import 'paywall_screen.dart';
+import '../utils/store_platform.dart';
 
 /// Settings → Membership. The "what tier am I on, what do I get, how
 /// do I move tiers" page. Pricing here mirrors the paywall (single
@@ -432,6 +433,7 @@ class _CTAStack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isAppStoreBuild) return const SizedBox.shrink();
     final canPurchaseInApp = PurchaseService().supportsInAppPurchase;
     // A trial or a reward grant has no Stripe subscription to manage, so
     // it gets the same "See plans" path as a free account.
@@ -684,6 +686,7 @@ class _RedeemCodeCardState extends State<_RedeemCodeCard> {
 
   @override
   Widget build(BuildContext context) {
+    if (isAppStoreBuild) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       decoration: BoxDecoration(
