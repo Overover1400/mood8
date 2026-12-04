@@ -2038,8 +2038,9 @@ class _PremiumActiveCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          TextButton(
+          // An iPhone must not point at any payment page outside the store.
+          if (!isAppStoreBuild) const SizedBox(width: 8),
+          if (!isAppStoreBuild) TextButton(
             onPressed: () {
               HapticFeedback.lightImpact();
               onManage();
