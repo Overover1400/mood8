@@ -62,6 +62,19 @@ class GoogleSignInService {
           serverClientId: webClientId,
         );
 
+  /// Web: gets the plugin ready for Google's button. Signing out first means
+  /// choosing the same account again still counts as a new choice.
+  Future<void> prepareWeb() async {
+    try {
+      await _gs.signOut();
+    } catch (e) {
+      debugPrint('[GoogleSignIn] prepareWeb: $e');
+    }
+  }
+
+  /// Web: accounts chosen with Google's button.
+  Stream<GoogleSignInAccount?> get accounts => _gs.onCurrentUserChanged;
+
   /// Runs the platform Google flow and posts the resulting ID token
   /// to `/api/auth/google`. Returns the same [AuthResult] surface as
   /// `AuthService.login` so callers can show errors / route through
@@ -101,7 +114,11 @@ class GoogleSignInService {
     if (account == null) {
       return AuthResult.fail('Sign-in cancelled.');
     }
+    return finish(account);
+  }
 
+  /// Sends a chosen account's ID token to the backend.
+  Future<AuthResult> finish(GoogleSignInAccount account) async {
     GoogleSignInAuthentication auth;
     try {
       auth = await account.authentication;

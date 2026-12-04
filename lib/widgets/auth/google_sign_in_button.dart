@@ -1,8 +1,15 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+import '../../services/auth_service.dart';
 import '../../services/google_sign_in_service.dart';
 import '../../services/haptic_service.dart';
 import '../../theme/app_theme.dart';
+import 'google_web_button_stub.dart'
+    if (dart.library.js_interop) 'google_web_button_web.dart';
 
 /// "Continue with Google" button.
 ///
@@ -33,13 +40,38 @@ class GoogleSignInButton extends StatefulWidget {
 
 class _GoogleSignInButtonState extends State<GoogleSignInButton> {
   bool _busy = false;
+  StreamSubscription<GoogleSignInAccount?>? _sub;
+  Future<void>? _ready;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!kIsWeb) return;
+    _ready = GoogleSignInService().prepareWeb();
+    _sub = GoogleSignInService().accounts.listen((account) {
+      // Several screens can hold a button; only the visible one acts.
+      if (account == null || !mounted || _busy) return;
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      _run(() => GoogleSignInService().finish(account));
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
 
   Future<void> _onTap() async {
     if (_busy) return;
     HapticService().light();
+    await _run(GoogleSignInService().signIn);
+  }
+
+  Future<void> _run(Future<AuthResult> Function() signIn) async {
     setState(() => _busy = true);
     try {
-      final r = await GoogleSignInService().signIn();
+      final r = await signIn();
       if (!mounted) return;
       if (!r.success) {
         widget.onResultMessage(r.message);
@@ -61,6 +93,25 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
 
   @override
   Widget build(BuildContext context) {
+    if (kIsWeb) {
+      return SizedBox(
+        height: 44,
+        child: Center(
+          child: _busy
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : FutureBuilder<void>(
+                  future: _ready,
+                  builder: (_, snap) =>
+                      snap.connectionState == ConnectionState.done
+                          ? googleWebButton()
+                          : const SizedBox.shrink(),
+                ),
+        ),
+      );
+    }
     return SizedBox(
       width: double.infinity,
       child: Material(
