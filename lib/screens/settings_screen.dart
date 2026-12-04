@@ -1,3 +1,5 @@
+import 'settings/blocked_users_screen.dart';
+import '../utils/store_platform.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -761,7 +763,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         SettingsToggle(
                           icon: Icons.forum_outlined,
                           title: 'Use the AI coach',
-                          subtitle: 'Optional. Off means nothing is sent to it',
+                          subtitle: 'Optional. Off means nothing is sent to OpenAI',
                           value: coachEnabled(),
                           onChanged: (v) => _prefs.setCoachEnabled(v),
                         ),
@@ -1013,6 +1015,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           onTap: () =>
                               Navigator.of(context).push(MaterialPageRoute(
                             builder: (_) => const DataPrivacyScreen(),
+                          )),
+                        ),
+                        SettingsTile(
+                          icon: Icons.block_rounded,
+                          title: 'Blocked users',
+                          subtitle: 'See and unblock people',
+                          onTap: () =>
+                              Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => const BlockedUsersScreen(),
                           )),
                         ),
                         SettingsTile(
@@ -1813,6 +1824,7 @@ class _PremiumHeroCard extends StatelessWidget {
         // During the promo, hide the upgrade hero entirely — the free-mode
         // line surfaces elsewhere; Settings just doesn't nag.
         if (svc.freeModeActive) return const SizedBox.shrink();
+        if (isAppStoreBuild) return const SizedBox.shrink();
         return _PremiumUpgradeCard(onTap: onUpgrade);
       },
     );

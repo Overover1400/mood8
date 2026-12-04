@@ -7,6 +7,7 @@ import '../../services/challenge_service.dart';
 import '../../services/haptic_service.dart';
 import '../../services/profile_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/block_user.dart';
 import '../../widgets/challenges/user_badge_chip.dart';
 import '../../widgets/responsive_container.dart';
 import '../challenges/follow_list_screen.dart';
@@ -84,6 +85,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     }
   }
 
+  Future<void> _block() async {
+    final p = _profile;
+    if (p == null || p.isMe) return;
+    final done = await confirmAndBlock(context, userId: p.id, name: p.name);
+    if (done && mounted) Navigator.of(context).maybePop();
+  }
+
   void _openList(FollowListMode mode) {
     final p = _profile;
     if (p == null) return;
@@ -115,6 +123,17 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                           color: BrandColors.inkSoft(context)),
                       onPressed: () => Navigator.of(context).maybePop(),
                     ),
+                    const Spacer(),
+                    if (_profile != null && !_profile!.isMe)
+                      PopupMenuButton<String>(
+                        icon: Icon(Icons.more_vert_rounded,
+                            color: BrandColors.inkSoft(context)),
+                        onSelected: (_) => _block(),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                              value: 'block', child: Text('Block user')),
+                        ],
+                      ),
                   ],
                 ),
                 if (_loading && _profile == null)

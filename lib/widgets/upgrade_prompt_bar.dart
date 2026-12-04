@@ -5,6 +5,7 @@ import '../screens/paywall_screen.dart';
 import '../services/haptic_service.dart';
 import '../services/subscription_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/store_platform.dart';
 
 /// Slim, dismissible upgrade prompt shown on the main screens
 /// (Today, Habits, Progress) for free users. Explicitly NOT
@@ -123,6 +124,8 @@ class _UpgradePromptBarState extends State<UpgradePromptBar> {
     if (sub.freeModeActive) {
       return _FreeModeLine(endsAt: sub.freeModeEndsAt);
     }
+    // App Store rules: nothing on iPhone may push a purchase.
+    if (isAppStoreBuild) return const SizedBox.shrink();
     if (_shouldShow != true) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../services/coach_consent.dart';
 import '../models/insight.dart';
 import '../models/insight_type.dart';
 import '../services/insights_ai_service.dart';
@@ -35,6 +36,12 @@ class _InsightCardState extends State<InsightCard> {
       setState(() => _expanded = false);
       return;
     }
+    final cached = widget.insight.aiExplanation;
+    if ((cached == null || cached.isEmpty) &&
+        !await ensureAiConsent(context)) {
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       _expanded = true;
       _explanation = widget.insight.aiExplanation;

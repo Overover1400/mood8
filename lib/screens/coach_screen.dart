@@ -15,6 +15,7 @@ import '../services/ai_service.dart';
 import '../services/badge_service.dart';
 import '../services/chat_repository.dart';
 import '../services/coach_consent.dart';
+import 'settings/ai_privacy_screen.dart';
 import '../services/preferences_service.dart';
 import '../services/habit_repository.dart';
 import '../services/haptic_service.dart';
@@ -1652,7 +1653,7 @@ class CoachOptIn extends StatelessWidget {
                     const SizedBox(height: 12),
                     Text(
                       'When it is on, your messages and the daily summary you '
-                      'ask about are sent to an AI model. Teachers never see '
+                      'ask about are sent to OpenAI. Teachers never see '
                       'your coach chats. Habits, classes and replanning work '
                       'without it.',
                       textAlign: TextAlign.center,
@@ -1664,6 +1665,14 @@ class CoachOptIn extends StatelessWidget {
                       onPressed: () =>
                           PreferencesService.instance.setCoachEnabled(true),
                       child: const Text('Turn on the coach'),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AiPrivacyScreen(),
+                        ),
+                      ),
+                      child: const Text('What is sent'),
                     ),
                   ],
                 ),

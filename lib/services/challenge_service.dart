@@ -385,6 +385,37 @@ class ChallengeService {
     _throwIfHttpError(res);
   }
 
+  /// Block someone: neither side sees the other in the community again.
+  Future<void> block(int userId) async {
+    final res = await _client
+        .post(Uri.parse('$_baseUrl/users/$userId/block'), headers: _headers)
+        .timeout(_timeout);
+    _throwIfHttpError(res);
+  }
+
+  Future<void> unblock(int userId) async {
+    final res = await _client
+        .delete(Uri.parse('$_baseUrl/users/$userId/block'), headers: _headers)
+        .timeout(_timeout);
+    _throwIfHttpError(res);
+  }
+
+  /// The people this account has blocked.
+  Future<List<({int id, String name})>> blockedUsers() async {
+    final res = await _client
+        .get(Uri.parse('$_baseUrl/blocks'), headers: _headers)
+        .timeout(_timeout);
+    _throwIfHttpError(res);
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return [
+      for (final r in (body['blocked'] as List? ?? const []))
+        (
+          id: ((r as Map)['id'] as num).toInt(),
+          name: (r['name'] as String?) ?? 'Anonymous',
+        ),
+    ];
+  }
+
   /// Invite users (by id) to a challenge. Returns how many invites the
   /// server actually sent (skips already-joined / already-invited).
   Future<int> invite(int challengeId, List<int> inviteeIds) async {

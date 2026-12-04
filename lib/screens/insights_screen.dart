@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../services/coach_consent.dart';
 import '../models/daily_data.dart';
 import '../models/insight.dart';
 import '../models/insight_type.dart';
@@ -86,6 +87,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   Future<void> _generateSummary() async {
     if (_summaryLoading) return;
+    if (!await ensureAiConsent(context) || !mounted) return;
     setState(() => _summaryLoading = true);
     try {
       final context = await DailyData.gather();

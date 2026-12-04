@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../services/coach_consent.dart';
 import '../models/share_card_data.dart';
 import '../models/weekly_recap.dart';
 import '../services/haptic_service.dart';
@@ -47,6 +48,14 @@ class _WeeklyRecapScreenState extends State<WeeklyRecapScreen> {
 
   Future<void> _kickoff() async {
     if (_loading) return;
+    final allowed = await ensureAiConsent(context);
+    if (!mounted) return;
+    if (!allowed) {
+      setState(() => _error =
+          'AI features are off, so no recap was made. '
+          'Turn them on in Settings > AI Coach.');
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -69,6 +78,7 @@ class _WeeklyRecapScreenState extends State<WeeklyRecapScreen> {
 
   Future<void> _emailMe() async {
     if (_recap == null || _resending) return;
+    if (!await ensureAiConsent(context) || !mounted) return;
     setState(() => _resending = true);
     HapticService().light();
     final result =

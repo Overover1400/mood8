@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'database_service.dart';
@@ -23,6 +24,36 @@ bool coachEnabled() {
   } catch (_) {
     return false;
   }
+}
+
+/// Call before anything is sent to a model from outside the coach tab.
+/// True when AI features are already on, or the learner turns them on now.
+Future<bool> ensureAiConsent(BuildContext context) async {
+  if (coachEnabled()) return true;
+  final allowed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Turn on AI features?'),
+      content: const Text(
+        'To write this, Mood8 sends your data to OpenAI: your messages, or '
+        'the habits, mood and patterns the summary is about. You can switch '
+        'this off in Settings > AI Coach.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Not now'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Allow'),
+        ),
+      ],
+    ),
+  );
+  if (allowed != true) return false;
+  await PreferencesService.instance.setCoachEnabled(true);
+  return true;
 }
 
 /// True when the server has an EU-hosted model configured.

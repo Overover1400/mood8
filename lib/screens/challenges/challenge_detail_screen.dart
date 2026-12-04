@@ -15,6 +15,7 @@ import '../../services/auth_service.dart';
 import '../../services/challenge_service.dart';
 import '../../services/haptic_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/block_user.dart';
 import '../../widgets/challenge_score_chip.dart';
 import '../../widgets/challenges/invite_friends_sheet.dart';
 import '../../widgets/challenges/network_avatar.dart';
@@ -401,6 +402,14 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
         )),
       );
     }
+  }
+
+  Future<void> _blockCommenter(ChallengeComment c) async {
+    final done =
+        await confirmAndBlock(context, userId: c.userId, name: c.userName);
+    if (!done || !mounted) return;
+    await _loadComments();
+    await _load();
   }
 
   Future<void> _reportComment(ChallengeComment c) async {
@@ -919,6 +928,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
               onPost: _postComment,
               onDelete: _deleteComment,
               onReport: _reportComment,
+              onBlock: _blockCommenter,
               onTapUser: _openUserProfile,
             ),
           ),
@@ -2852,6 +2862,7 @@ class _CommentsSection extends StatelessWidget {
     required this.onPost,
     required this.onDelete,
     required this.onReport,
+    required this.onBlock,
     required this.onTapUser,
   });
 
@@ -2865,6 +2876,7 @@ class _CommentsSection extends StatelessWidget {
   final VoidCallback onPost;
   final void Function(ChallengeComment) onDelete;
   final void Function(ChallengeComment) onReport;
+  final void Function(ChallengeComment) onBlock;
   final void Function({required int userId, required String name}) onTapUser;
 
   @override
@@ -2923,6 +2935,8 @@ class _CommentsSection extends StatelessWidget {
                 onTap: () => onTapUser(userId: c.userId, name: c.userName),
                 onDelete: () => onDelete(c),
                 onReport: () => onReport(c),
+                onBlock:
+                    c.userId == _selfId() ? null : () => onBlock(c),
               ),
             ),
         const SizedBox(height: 12),
@@ -2949,12 +2963,14 @@ class _CommentTile extends StatelessWidget {
     required this.onTap,
     required this.onDelete,
     required this.onReport,
+    this.onBlock,
   });
   final ChallengeComment comment;
   final bool canDelete;
   final VoidCallback onTap;
   final VoidCallback onDelete;
   final VoidCallback onReport;
+  final VoidCallback? onBlock;
 
   String _relativeTime(DateTime at) {
     // Compare in UTC to avoid the "just posted → 4h ago" bug that
@@ -3074,6 +3090,7 @@ class _CommentTile extends StatelessWidget {
             onSelected: (v) {
               if (v == 'delete') onDelete();
               if (v == 'report') onReport();
+              if (v == 'block') onBlock?.call();
             },
             itemBuilder: (_) => [
               if (canDelete)
@@ -3101,6 +3118,19 @@ class _CommentTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onBlock != null)
+                PopupMenuItem(
+                  value: 'block',
+                  child: Row(
+                    children: [
+                      Icon(Icons.block_rounded,
+                          color: BrandColors.inkSoft(context), size: 16),
+                      const SizedBox(width: 8),
+                      Text('Block user',
+                          style: TextStyle(color: BrandColors.ink(context))),
+                    ],
+                  ),
+                ),
             ],
           ),
         ],
