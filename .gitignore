@@ -38,3 +38,8 @@ android/keystore_secrets.txt
 # reproducible without extra setup. If you fork Mood8 and want crash
 # reports going to YOUR Firebase project, replace this file with your
 # own before publishing under a different package name.
+
+# Secret files and local backups (2026-12-30: .env.bak-* and .env.live-pending
+# matched neither *.env nor .env, so they were one "git add -A" from being committed)
+.env*
+*.bak-*
