@@ -793,6 +793,10 @@ class _AuthGateState extends State<AuthGate> {
       // ignore: discarded_futures
       TimezoneSyncService().syncIfNeeded();
       _syncNameFromAuthUser();
+      // The FCM token is bound per (user, token), so a switched-to
+      // account needs its own registration or it gets no reminders.
+      // ignore: discarded_futures
+      PushRegistrationService().registerIfPossible();
       return;
     }
     final hasLocal = SyncService().hasLocalUserData();
@@ -821,6 +825,13 @@ class _AuthGateState extends State<AuthGate> {
     // belt-and-suspenders for fresh installs.
     // ignore: discarded_futures
     HabitReminderService().scheduleAll();
+    // Push registration runs once in main(), where it no-ops because a
+    // fresh install is signed out at that point and never gets called
+    // again. Without this line a user who signs up has no FCM token, so
+    // every reminder they switch on is undeliverable. Idempotent on
+    // (user, token) server-side, so calling it on each login is safe.
+    // ignore: discarded_futures
+    PushRegistrationService().registerIfPossible();
   }
 
   /// If the local UserProfile has a stale or empty name, backfill it
